@@ -1,6 +1,6 @@
 # Genre Explorer plugin repository
 
-![Genre Explorer cinematic cover image](assets/genre-explorer-cover.jpg)
+![Genre Explorer wordmark](assets/genre-explorer-wordmark.png)
 
 This repository distributes the Jellyfin Genre Explorer plugin for Jellyfin Server 12.1 and 12.4.
 
