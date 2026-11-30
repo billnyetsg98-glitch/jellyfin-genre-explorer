@@ -13,12 +13,12 @@
         { name: 'Reincarnation', type: 'tag' },
         { name: 'Time Travel', type: 'tag' },
         { name: 'Villainess', type: 'tag' },
-        { name: 'Fantasy', type: 'genre' },
         { name: 'Action', type: 'genre' },
-        { name: 'Romance', type: 'genre' },
+        { name: 'Adventure', type: 'genre' },
+        { name: 'Comedy', type: 'genre' },
+        { name: 'Fantasy', type: 'genre' },
         { name: 'Mystery', type: 'genre' },
-        { name: 'Science Fiction', type: 'genre' },
-        { name: 'Horror', type: 'genre' }
+        { name: 'Science Fiction', type: 'genre' }
     ];
     const FALLBACK_ANIME_GENRES = [
         'Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Mahou Shoujo',
@@ -33,8 +33,11 @@
         theme: ['blue', 'violet', 'teal', 'rose', 'custom'].includes(PLUGIN.theme) ? PLUGIN.theme : 'blue',
         customAccentColor: /^#[0-9a-f]{6}$/i.test(PLUGIN.customAccentColor || '') ? PLUGIN.customAccentColor : '#2384ff',
         density: PLUGIN.cardDensity === 'compact' ? 'compact' : 'comfortable',
-        facet: null,
-        genreQuery: '',
+        facets: [],
+        filterQuery: '',
+        movieTags: [],
+        loadingMovieTags: false,
+        movieTagError: '',
         sort: 'POPULARITY_DESC',
         hideOwned: PLUGIN.hideOwnedByDefault !== false,
         loadingFacets: false,
@@ -62,6 +65,8 @@
     let facetsRequestId = 0;
     const resultsCache = new Map();
     let noticeTimer = 0;
+    let movieTagRequestId = 0;
+    let movieTagSearchTimer = 0;
 
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, character => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -176,6 +181,53 @@
         const genres = response.genres || [];
         sessionStorage.setItem('jfGenreExplorer.movieGenres', JSON.stringify({ savedAt: Date.now(), genres }));
         return genres;
+    };
+
+    const searchMovieTags = (query) => {
+        clearTimeout(movieTagSearchTimer);
+        const requestId = ++movieTagRequestId;
+        const term = query.trim();
+        state.movieTags = [];
+        state.movieTagError = '';
+        state.loadingMovieTags = state.mode === 'movies' && normalizeTitle(term).length >= 2;
+        if (!state.loadingMovieTags) return;
+
+        movieTagSearchTimer = window.setTimeout(async () => {
+            try {
+                if (!PLUGIN.tmdbApiKey) {
+                    throw new Error('Add your TMDB API key in Dashboard → Plugins → Genre Explorer settings.');
+                }
+                const url = new URL(TMDB_URL + '/search/keyword');
+                url.searchParams.set('api_key', PLUGIN.tmdbApiKey);
+                url.searchParams.set('query', term);
+                url.searchParams.set('page', '1');
+                const response = await jsonRequest(url.toString());
+                if (requestId !== movieTagRequestId) return;
+                state.movieTags = (response.results || [])
+                    .filter(keyword => keyword.name && keyword.id)
+                    .slice(0, 12)
+                    .map(keyword => ({ name: keyword.name, id: keyword.id, type: 'tag' }));
+            } catch (error) {
+                if (requestId === movieTagRequestId) {
+                    state.movieTagError = error.message || 'Could not search movie story tags.';
+                }
+            } finally {
+                if (requestId === movieTagRequestId) {
+                    state.loadingMovieTags = false;
+                    if (state.open) {
+                        const activeSearch = shell?.querySelector('#je-filter-search');
+                        const keepFocus = document.activeElement === activeSearch;
+                        const caret = keepFocus ? activeSearch.selectionStart : null;
+                        render();
+                        if (keepFocus) {
+                            const nextSearch = shell.querySelector('#je-filter-search');
+                            nextSearch?.focus({ preventScroll: true });
+                            nextSearch?.setSelectionRange(caret, caret);
+                        }
+                    }
+                }
+            }
+        }, 280);
     };
 
     const titleKeys = (item) => {
@@ -293,11 +345,13 @@
             .map(tag => tag.name)
     });
 
-    const requestAnimePage = async (page, facet) => {
+    const requestAnimePage = async (page) => {
         // AniList treats an empty `*_in` list as a filter that matches nothing.
-        // Omit the unused filter with null so genre and tag searches can return results.
-        const tagIn = facet.type === 'tag' ? [facet.name] : null;
-        const genreIn = facet.type === 'genre' ? [facet.name] : null;
+        // Pass null for an unused group and use the selected filters in both groups.
+        const tagIn = state.facets.filter(facet => facet.type === 'tag').map(facet => facet.name);
+        const genreIn = state.facets.filter(facet => facet.type === 'genre').map(facet => facet.name);
+        const selectedTags = tagIn.length ? tagIn : null;
+        const selectedGenres = genreIn.length ? genreIn : null;
         const sort = state.sort === 'POPULARITY_DESC' ? ['POPULARITY_DESC']
             : state.sort === 'SCORE_DESC' ? ['SCORE_DESC'] : ['START_DATE_DESC'];
         const query = `query GenreExplorer($page: Int, $tagIn: [String], $genreIn: [String], $sort: [MediaSort]) {
@@ -314,7 +368,7 @@
         const response = await jsonRequest(ANILIST_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ query, variables: { page, tagIn, genreIn, sort } })
+            body: JSON.stringify({ query, variables: { page, tagIn: selectedTags, genreIn: selectedGenres, sort } })
         });
         if (response.errors?.length) throw new Error(response.errors[0].message || 'AniList could not find titles for that tag.');
         return {
@@ -323,7 +377,7 @@
         };
     };
 
-    const requestMoviePage = async (page, facet) => {
+    const requestMoviePage = async (page) => {
         if (!PLUGIN.tmdbApiKey) throw new Error('Add your TMDB API key in Dashboard → Plugins → Genre Explorer settings.');
         const sort = state.sort === 'SCORE_DESC' ? 'vote_average.desc'
             : state.sort === 'START_DATE_DESC' ? 'primary_release_date.desc' : 'popularity.desc';
@@ -331,7 +385,10 @@
         url.searchParams.set('api_key', PLUGIN.tmdbApiKey);
         url.searchParams.set('language', 'en-US');
         url.searchParams.set('include_adult', 'false');
-        url.searchParams.set('with_genres', String(facet.id));
+        const genreIds = state.facets.filter(facet => facet.type === 'movie').map(facet => String(facet.id));
+        const keywordIds = state.facets.filter(facet => facet.type === 'tag').map(facet => String(facet.id));
+        if (genreIds.length) url.searchParams.set('with_genres', genreIds.join('|'));
+        if (keywordIds.length) url.searchParams.set('with_keywords', keywordIds.join('|'));
         url.searchParams.set('sort_by', sort);
         url.searchParams.set('vote_count.gte', '5');
         url.searchParams.set('page', String(page));
@@ -355,7 +412,7 @@
     };
 
     const loadResults = async (append = false) => {
-        if (!state.facet || state.loadingResults) return;
+        if (state.loadingResults) return;
         const requestId = ++state.lastRequest;
         state.loadingResults = true;
         state.error = '';
@@ -384,13 +441,14 @@
         }
 
         try {
-            const cacheKey = `${state.mode}|${state.facet.type}|${state.facet.id || state.facet.name}|${state.sort}|${state.page}`;
+            const facetKey = state.facets.map(facet => facet.type + ':' + String(facet.id ?? facet.name)).sort().join(',') || 'all';
+            const cacheKey = state.mode + '|' + facetKey + '|' + state.sort + '|' + state.page;
             const cached = resultsCache.get(cacheKey);
             const response = cached && Date.now() - cached.savedAt < 10 * 60 * 1000
                 ? cached.response
                 : await (state.mode === 'anime'
-                    ? requestAnimePage(state.page, state.facet)
-                    : requestMoviePage(state.page, state.facet));
+                    ? requestAnimePage(state.page)
+                    : requestMoviePage(state.page));
             if (requestId !== state.lastRequest) return;
             if (!cached || Date.now() - cached.savedAt >= 10 * 60 * 1000) {
                 resultsCache.set(cacheKey, { savedAt: Date.now(), response });
@@ -408,39 +466,51 @@
         }
     };
 
-    const availableFacets = () => {
-        if (state.mode === 'movies') {
-            return state.movieGenres.map(genre => ({ name: genre.name, id: genre.id, type: 'movie' }));
-        }
-
-        const genres = state.animeGenres.map(name => ({ name, type: 'genre' }));
-        const tags = state.animeTags.map(tag => ({ name: tag.name, type: 'tag', category: tag.category }));
+    const uniqueFacets = (facets) => {
         const seen = new Set();
-        return [...ANIME_SHORTCUTS, ...genres, ...tags].filter(item => {
-            const key = `${item.type}:${normalizeTitle(item.name)}`;
-            if (!item.name || seen.has(key)) return false;
+        return facets.filter(facet => {
+            const key = facet.type + ':' + normalizeTitle(facet.name);
+            if (!facet.name || seen.has(key)) return false;
             seen.add(key);
             return true;
         });
     };
 
-    const visibleFacets = () => {
-        const facets = availableFacets();
-        const query = normalizeTitle(state.genreQuery);
-        if (query) return facets.filter(facet => normalizeTitle(facet.name).includes(query)).slice(0, 24);
-        if (state.mode === 'movies') return facets;
-        const quick = ANIME_SHORTCUTS.map(shortcut => facets.find(facet =>
-            facet.type === shortcut.type && normalizeTitle(facet.name) === normalizeTitle(shortcut.name)) || shortcut);
-        const genreSet = new Set(state.animeGenres.slice(0, 8).map(name => normalizeTitle(name)));
-        const topGenres = facets.filter(facet => facet.type === 'genre' && genreSet.has(normalizeTitle(facet.name)));
-        const combined = [...quick, ...topGenres];
-        const seen = new Set();
-        return combined.filter(facet => {
-            const key = `${facet.type}:${normalizeTitle(facet.name)}`;
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-        });
+    const isFacetSelected = (facet) => state.facets.some(selected =>
+        selected.type === facet.type
+        && normalizeTitle(selected.name) === normalizeTitle(facet.name));
+
+    const availableFacets = () => {
+        if (state.mode === 'movies') {
+            const genres = state.movieGenres.map(genre => ({ name: genre.name, id: genre.id, type: 'movie' }));
+            return uniqueFacets([...genres, ...state.movieTags, ...state.facets]);
+        }
+
+        const genres = state.animeGenres.map(name => ({ name, type: 'genre' }));
+        const tags = state.animeTags.map(tag => ({ name: tag.name, type: 'tag', category: tag.category }));
+        return uniqueFacets([...ANIME_SHORTCUTS, ...genres, ...tags, ...state.facets]);
+    };
+
+    const visibleFacets = (group) => {
+        const isTagGroup = group === 'tag';
+        const facets = availableFacets().filter(facet => isTagGroup ? facet.type === 'tag' : facet.type !== 'tag');
+        const selected = state.facets.filter(facet => isTagGroup ? facet.type === 'tag' : facet.type !== 'tag');
+        const query = normalizeTitle(state.filterQuery);
+        if (query) {
+            const matches = facets.filter(facet => normalizeTitle(facet.name).includes(query)).slice(0, 18);
+            return uniqueFacets([...selected, ...matches]);
+        }
+
+        if (state.mode === 'movies') {
+            if (isTagGroup) return uniqueFacets(selected);
+            const quick = ['Action', 'Adventure', 'Comedy', 'Drama', 'Family', 'Science Fiction']
+                .map(name => facets.find(facet => normalizeTitle(facet.name) === normalizeTitle(name)))
+                .filter(Boolean);
+            return uniqueFacets([...selected, ...quick]);
+        }
+
+        const quick = ANIME_SHORTCUTS.filter(facet => isTagGroup ? facet.type === 'tag' : facet.type === 'genre');
+        return uniqueFacets([...selected, ...quick]);
     };
 
     const libraryKey = () => {
@@ -621,19 +691,37 @@
         ? state.results.filter(result => !result.ownedItem)
         : state.results;
 
-    const formatFacetType = (facet) => facet.type === 'tag' ? 'ANIME TAG' : facet.type === 'genre' ? 'ANIME GENRE' : 'MOVIE GENRE';
+    const renderFacetGroup = (group) => {
+        const isTagGroup = group === 'tag';
+        const facets = visibleFacets(group);
+        const label = isTagGroup ? 'STORY TAGS' : 'GENRES';
+        let content = '';
 
-    const renderFacets = () => {
-        const facets = visibleFacets();
-        if (state.loadingFacets && !facets.length) return '<div class="je-facet-loading">Loading genres…</div>';
-        if (!facets.length) return '<div class="je-facet-loading">No matching genres. Try another word.</div>';
-        return facets.map(facet => {
-            const selected = state.facet && state.facet.type === facet.type && normalizeTitle(state.facet.name) === normalizeTitle(facet.name);
-            const label = facet.category && state.mode === 'anime' && facet.type === 'tag'
-                ? `<span class="je-chip-category">${escapeHtml(facet.category.split('/').pop())}</span>` : '';
-            return `<button class="je-chip${selected ? ' is-active' : ''}" type="button" data-action="facet" data-name="${escapeHtml(facet.name)}" data-type="${escapeHtml(facet.type)}" data-id="${escapeHtml(facet.id ?? '')}" aria-pressed="${selected ? 'true' : 'false'}">${escapeHtml(facet.name)}${label}</button>`;
-        }).join('') + (state.loadingFacets ? '<span class="je-facet-loading">Loading more genres…</span>' : '');
+        if (facets.length) {
+            content = facets.map(facet => {
+                const selected = isFacetSelected(facet);
+                const className = isTagGroup ? 'je-chip je-tag-chip' : 'je-chip je-genre-tile';
+                const category = facet.category && state.mode === 'anime' && isTagGroup
+                    ? '<span class="je-chip-category">' + escapeHtml(facet.category.split('/').pop()) + '</span>' : '';
+                const arrow = isTagGroup ? '' : '<span class="je-facet-arrow" aria-hidden="true">→</span>';
+                return '<button class="' + className + (selected ? ' is-active' : '') + '" type="button" data-action="facet" data-name="' + escapeHtml(facet.name) + '" data-type="' + escapeHtml(facet.type) + '" data-id="' + escapeHtml(facet.id ?? '') + '" aria-pressed="' + (selected ? 'true' : 'false') + '"><span class="je-facet-check" aria-hidden="true"></span><span class="je-facet-name">' + escapeHtml(facet.name) + '</span>' + category + arrow + '</button>';
+            }).join('');
+        } else if (isTagGroup && state.mode === 'movies' && state.loadingMovieTags) {
+            content = '<div class="je-facet-empty" role="status">Searching movie story tags…</div>';
+        } else if (isTagGroup && state.mode === 'movies' && state.movieTagError) {
+            content = '<div class="je-facet-empty" role="status">' + escapeHtml(state.movieTagError) + '</div>';
+        } else if (isTagGroup && state.mode === 'movies' && !normalizeTitle(state.filterQuery)) {
+            content = '<div class="je-facet-empty">Search for a story tag, such as “holiday”.</div>';
+        } else if (state.loadingFacets) {
+            content = '<div class="je-facet-empty" role="status">Loading ' + (isTagGroup ? 'story tags' : 'genres') + '…</div>';
+        } else {
+            content = '<div class="je-facet-empty">' + (isTagGroup ? 'No matching story tags.' : 'No matching genres.') + ' Try another word.</div>';
+        }
+
+        return '<section class="je-facet-group ' + (isTagGroup ? 'je-facet-group-tags' : 'je-facet-group-genres') + '" aria-label="' + (isTagGroup ? 'Story tags' : 'Genres') + '"><div class="je-facet-label">' + label + '</div><div class="je-facet-options">' + content + '</div></section>';
     };
+
+    const renderFacets = () => renderFacetGroup('genre') + renderFacetGroup('tag');
 
     const renderCard = (result) => {
         const key = resultKey(result);
@@ -697,16 +785,13 @@
             }
             return `${state.checkingLibrary ? '<div class="je-library-check" role="status">Checking your Jellyfin library in the background…</div>' : ''}<div class="je-card-grid">${visibleWatchlist.map(renderCard).join('')}</div>`;
         }
-        if (!state.facet) {
-            return `<div class="je-empty-state"><div class="je-empty-icon">✦</div><h3>Pick a genre to get started</h3><p>Browse new picks from AniList and TMDB, including titles that aren’t in your Jellyfin library.</p></div>`;
-        }
         if (state.loadingResults && !state.results.length) {
             return `<div class="je-loading-grid">${Array.from({ length: 8 }, () => '<div class="je-skeleton"></div>').join('')}</div>`;
         }
         const visible = getVisibleResults();
         const content = visible.length
             ? `<div class="je-card-grid">${visible.map(renderCard).join('')}</div>`
-            : `<div class="je-empty-state"><div class="je-empty-icon">⌕</div><h3>${state.results.length ? 'These picks are already in your library' : 'No titles found for this genre yet'}</h3><p>${state.results.length ? 'Turn off “Hide titles in my library” or load more results.' : 'Try another genre or load the next page.'}</p></div>`;
+            : `<div class="je-empty-state"><div class="je-empty-icon">⌕</div><h3>${state.results.length ? 'These picks are already in your library' : 'No titles found for these filters yet'}</h3><p>${state.results.length ? 'Turn off “Hide titles in my library” or load more results.' : 'Try another genre or story tag, or load the next page.'}</p></div>`;
         const more = state.hasMore
             ? `<div class="je-load-more-wrap"><button class="je-load-more" type="button" data-action="load-more" ${state.loadingResults ? 'disabled' : ''}>${state.loadingResults ? 'Loading…' : 'Show more picks'}</button></div>` : '';
         const check = state.checkingLibrary && state.hideOwned
@@ -730,23 +815,25 @@
         shell.dataset.density = state.density;
         applyCustomAccent(shell);
         const anime = state.mode === 'anime';
-        const modeFacetSearch = anime ? 'Search anime genres and tags…' : 'Find a movie genre…';
+        const modeFacetSearch = 'Search genres or story tags…';
         const sourceText = anime ? 'Powered by AniList' : 'Powered by TMDB';
-        const selectedLabel = state.facet ? `${formatFacetType(state.facet)} · ${state.facet.name}` : 'ALL GENRES';
+        const groupedFacetsMarkup = renderFacets();
+        const selectedGenres = state.facets.filter(facet => facet.type !== 'tag').map(facet => facet.name);
+        const selectedStoryTags = state.facets.filter(facet => facet.type === 'tag').map(facet => facet.name);
+        const selectedGenreSummary = selectedGenres.length ? selectedGenres.map(escapeHtml).join(' + ') : 'All genres';
+        const selectedTagSummary = selectedStoryTags.length ? selectedStoryTags.map(escapeHtml).join(' + ') : 'Any story tag';
         shell.innerHTML = `<div class="je-backdrop" data-action="backdrop"></div>
             <section class="je-panel" role="dialog" aria-modal="true" aria-labelledby="je-title">
                 <header class="je-header">
-                    <a class="je-brand" href="#" data-action="home" aria-label="Genre Explorer home"><span class="je-brand-mark">✦</span><span>GENRE EXPLORER</span><span class="je-version">1.5.0</span></a>
-                            <div class="je-header-right"><span class="je-header-note">Your next favorite is out there</span><button class="je-close" type="button" data-action="close" aria-label="Close Genre Explorer">×</button></div>
+                    <a class="je-brand" href="#" data-action="home" aria-label="Genre Explorer home"><span class="je-brand-mark">✦</span><span>GENRE EXPLORER</span><span class="je-version">1.6.0</span></a>
+                            <div class="je-header-right"><button class="je-close" type="button" data-action="close" aria-label="Close Genre Explorer">×</button></div>
                 </header>
                 <main class="je-main">
                     <section class="je-hero">
                         <div class="je-hero-content">
-                            <span class="je-eyebrow">DISCOVER SOMETHING NEW</span>
-                            <h1 id="je-title">Find your next<br /><span>favorite story.</span></h1>
-                            <p>Browse by what you’re in the mood for. Anime stays anime. Movies stay movies.</p>
+                            <h1 id="je-title">Explore genres</h1>
+                            <p>Mix genres and tags to shape your picks.</p>
                         </div>
-                        <div class="je-hero-art" aria-hidden="true"><div class="je-orbit je-orbit-one"></div><div class="je-orbit je-orbit-two"></div><div class="je-orbit je-orbit-three"></div><div class="je-orbit-core">✦</div></div>
                     </section>
                     <section class="je-browser">
                         <div class="je-mode-row">
@@ -757,12 +844,13 @@
                             <div class="je-mode-caption">${sourceText}</div>
                         </div>
                         <div class="je-tools-row">
-                            <label class="je-genre-search"><span aria-hidden="true">⌕</span><input id="je-genre-search" type="search" value="${escapeHtml(state.genreQuery)}" placeholder="${modeFacetSearch}" autocomplete="off" /><button type="button" class="je-search-clear" data-action="clear-search" aria-label="Clear genre search" ${state.genreQuery ? '' : 'hidden'}>×</button></label>
+                            <label class="je-genre-search"><span aria-hidden="true">⌕</span><input id="je-filter-search" type="search" value="${escapeHtml(state.filterQuery)}" placeholder="${modeFacetSearch}" aria-label="Search genres or story tags" autocomplete="off" /><button type="button" class="je-search-clear" data-action="clear-search" aria-label="Clear filter search" ${state.filterQuery ? '' : 'hidden'}>×</button></label>
                             <label class="je-sort-select"><span>Sort</span><select data-action="sort"><option value="POPULARITY_DESC" ${state.sort === 'POPULARITY_DESC' ? 'selected' : ''}>Popular</option><option value="SCORE_DESC" ${state.sort === 'SCORE_DESC' ? 'selected' : ''}>Top rated</option><option value="START_DATE_DESC" ${state.sort === 'START_DATE_DESC' ? 'selected' : ''}>Newest</option></select></label>
                         </div>
-                        <div class="je-facets-heading"><div><span class="je-eyebrow">${anime ? 'ANIME GENRES & STORY TAGS' : 'MOVIE GENRES'}</span><h2>Choose your vibe</h2></div><span class="je-current-facet">${escapeHtml(selectedLabel)}</span></div>
-                        <div class="je-chips" aria-label="Available genres">${renderFacets()}</div>
-                        <div class="je-results-heading"><div><span class="je-eyebrow">${escapeHtml(sourceText.toUpperCase())}</span><h2>${state.view === 'watchlist' ? 'Your Want to Watch list' : state.facet ? `Explore ${escapeHtml(state.facet.name)}` : 'Fresh picks, your way'}</h2></div><div class="je-results-controls"><div class="je-view-switch" role="tablist" aria-label="Explore or saved titles"><button type="button" role="tab" data-action="view" data-view="browse" aria-selected="${state.view === 'browse'}">Browse</button><button type="button" role="tab" data-action="view" data-view="watchlist" aria-selected="${state.view === 'watchlist'}">Want to Watch <span>${readWatchlist().length}</span></button></div><label class="je-owned-toggle"><input type="checkbox" data-action="hide-owned" ${state.hideOwned ? 'checked' : ''} /><span>Hide titles in my library</span></label></div></div>
+                        <div class="je-facets-heading"><div><span class="je-eyebrow">FILTERS</span><h2>Choose your filters</h2></div></div>
+                        <div class="je-facet-groups">${groupedFacetsMarkup}</div>
+                        <div class="je-selected-facets" aria-live="polite"><span class="je-selected-label">Selected filters</span><span class="je-selected-summary">Genres: ${selectedGenreSummary}</span><span class="je-selected-summary">Story tags: ${selectedTagSummary}</span><button class="je-clear-facets" type="button" data-action="clear-facets">Clear all</button></div>
+                        <div class="je-results-heading"><div><span class="je-eyebrow">${escapeHtml(sourceText.toUpperCase())}</span><h2>${state.view === 'watchlist' ? 'Your Want to Watch list' : state.facets.length ? 'Picks for your filters' : 'Fresh picks for you'}</h2></div><div class="je-results-controls"><div class="je-view-switch" role="tablist" aria-label="Explore or saved titles"><button type="button" role="tab" data-action="view" data-view="browse" aria-selected="${state.view === 'browse'}">Browse</button><button type="button" role="tab" data-action="view" data-view="watchlist" aria-selected="${state.view === 'watchlist'}">Want to Watch <span>${readWatchlist().length}</span></button></div><label class="je-owned-toggle"><input type="checkbox" data-action="hide-owned" ${state.hideOwned ? 'checked' : ''} /><span>Hide titles in my library</span></label></div></div>
                         ${state.notice ? `<div class="je-notice${state.noticeType === 'error' ? ' is-error' : ''}" role="status">${escapeHtml(state.notice)}</div>` : ''}
                         ${state.error ? `<div class="je-error" role="alert"><span>Couldn’t load this section.</span> ${escapeHtml(state.error)} <button type="button" data-action="retry">Try again</button></div>` : ''}
                         <div class="je-results">${renderResults()}</div>
@@ -831,8 +919,10 @@
             return;
         }
         render();
+        searchMovieTags(state.filterQuery);
         loadFacets();
-        const search = shell.querySelector('#je-genre-search');
+        if (state.view === 'browse') loadResults(false);
+        const search = shell.querySelector('#je-filter-search');
         search?.focus({ preventScroll: true });
     };
 
@@ -845,21 +935,20 @@
         document.getElementById('jf-genre-explorer-fab')?.focus({ preventScroll: true });
     };
 
-    const selectFacet = async (facet) => {
-        if (state.facet && state.facet.type === facet.type && normalizeTitle(state.facet.name) === normalizeTitle(facet.name)) {
-            state.view = 'browse';
-            return render();
-        }
+    const toggleFacet = async (facet) => {
+        const index = state.facets.findIndex(selected =>
+            selected.type === facet.type && normalizeTitle(selected.name) === normalizeTitle(facet.name));
+        state.facets = index >= 0
+            ? state.facets.filter((_, selectedIndex) => selectedIndex !== index)
+            : [...state.facets, facet];
         state.lastRequest++;
         state.loadingResults = false;
         state.previewOpen.clear();
-        state.facet = facet;
         state.view = 'browse';
         state.page = 1;
         state.results = [];
         state.hasMore = false;
         state.error = '';
-        state.genreQuery = '';
         await loadResults(false);
     };
 
@@ -870,13 +959,18 @@
         state.previewOpen.clear();
         state.mode = mode;
         state.view = 'browse';
-        state.facet = null;
-        state.genreQuery = '';
+        state.facets = [];
+        state.filterQuery = '';
+        state.movieTags = [];
+        state.loadingMovieTags = false;
+        state.movieTagError = '';
         state.results = [];
         state.error = '';
         state.page = 1;
         state.hasMore = false;
+        searchMovieTags('');
         await loadFacets();
+        await loadResults(false);
     };
 
     const onClick = async (event) => {
@@ -886,10 +980,16 @@
         if (action === 'backdrop' || action === 'close') return closeExplorer();
         if (action === 'home') {
             event.preventDefault();
-            state.facet = null;
+            state.lastRequest++;
+            state.loadingResults = false;
+            state.facets = [];
             state.results = [];
-            state.genreQuery = '';
-            return render();
+            state.filterQuery = '';
+            state.view = 'browse';
+            state.page = 1;
+            state.hasMore = false;
+            searchMovieTags('');
+            return loadResults(false);
         }
         if (action === 'mode') return changeMode(target.dataset.mode);
         if (action === 'view') {
@@ -899,13 +999,24 @@
         if (action === 'facet') {
             const facet = { name: target.dataset.name, type: target.dataset.type };
             if (target.dataset.id) facet.id = target.dataset.id;
-            return selectFacet(facet);
+            return toggleFacet(facet);
         }
         if (action === 'clear-search') {
-            state.genreQuery = '';
+            state.filterQuery = '';
+            searchMovieTags('');
             render();
-            shell.querySelector('#je-genre-search')?.focus({ preventScroll: true });
+            shell.querySelector('#je-filter-search')?.focus({ preventScroll: true });
             return;
+        }
+        if (action === 'clear-facets') {
+            state.lastRequest++;
+            state.loadingResults = false;
+            state.facets = [];
+            state.view = 'browse';
+            state.page = 1;
+            state.results = [];
+            state.hasMore = false;
+            return loadResults(false);
         }
         if (action === 'load-more') {
             state.page++;
@@ -922,8 +1033,8 @@
             return;
         }
         if (action === 'retry') {
-            if (state.facet) return loadResults(false);
-            return loadFacets();
+            await loadFacets();
+            return loadResults(false);
         }
         if (action === 'watchlist') {
             const source = state.view === 'watchlist' ? readWatchlist() : state.results;
@@ -951,7 +1062,7 @@
         const action = event.target.dataset.action;
         if (action === 'hide-owned') {
             state.hideOwned = event.target.checked;
-            if (state.hideOwned && state.facet && !state.libraryLoaded) {
+            if (state.hideOwned && !state.libraryLoaded) {
                 state.libraryError = '';
                 state.checkingLibrary = true;
                 render();
@@ -971,7 +1082,7 @@
         }
         if (action === 'sort') {
             state.sort = event.target.value;
-            if (state.facet) {
+            if (state.view === 'browse') {
                 state.lastRequest++;
                 state.loadingResults = false;
                 state.page = 1;
@@ -981,11 +1092,12 @@
     };
 
     const onInput = (event) => {
-        if (event.target.id !== 'je-genre-search') return;
+        if (event.target.id !== 'je-filter-search') return;
         const caret = event.target.selectionStart;
-        state.genreQuery = event.target.value;
+        state.filterQuery = event.target.value;
+        searchMovieTags(state.filterQuery);
         render();
-        const nextInput = shell.querySelector('#je-genre-search');
+        const nextInput = shell.querySelector('#je-filter-search');
         nextInput?.focus({ preventScroll: true });
         nextInput?.setSelectionRange(caret, caret);
     };
@@ -995,10 +1107,11 @@
             event.stopPropagation();
             closeExplorer();
         }
-        if (event.target.id === 'je-genre-search' && event.key === 'Enter') {
+        if (event.target.id === 'je-filter-search' && event.key === 'Enter') {
             event.preventDefault();
-            const first = visibleFacets()[0];
-            if (first) selectFacet(first);
+            const candidates = [...visibleFacets('genre'), ...visibleFacets('tag')];
+            const first = candidates.find(facet => !isFacetSelected(facet));
+            if (first) toggleFacet(first);
         }
         if (event.key === 'Tab') {
             const focusable = [...shell.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href]')]
