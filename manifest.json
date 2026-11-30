@@ -3,7 +3,7 @@
     "category": "General",
     "guid": "bd40218d-919d-4a90-94f3-b8d4f8df7dd3",
     "name": "Genre Explorer",
-    "description": "Disney+-inspired anime and movie genre discovery for Jellyfin Web.",
+    "description": "Anime and movie genre discovery for Jellyfin Web.",
     "overview": "Explore anime and movie catalogs by genre, filter titles in your library, and import finds with Gelato.",
     "owner": "billnyetsg98-glitch",
     "versions": [
