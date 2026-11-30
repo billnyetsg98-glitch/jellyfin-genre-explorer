@@ -8,6 +8,22 @@
   "owner": "billnyetsg98-glitch",
   "versions": [
     {
+      "version": "1.7.0.0",
+      "changelog": "Refreshes the Genre Explorer screen and adds one search field for selecting multiple genres and story tags.",
+      "targetAbi": "12.1.0.0",
+      "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.7.0.0_12.1.zip",
+      "checksum": "567d0bc79149694ce04e2b5a8f4e71e4",
+      "timestamp": "2026-11-30T22:25:25Z"
+    },
+    {
+      "version": "1.7.0.0",
+      "changelog": "Refreshes the Genre Explorer screen and adds one search field for selecting multiple genres and story tags.",
+      "targetAbi": "12.4.0.0",
+      "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.7.0.0_12.4.zip",
+      "checksum": "52d4de88ee6b355c4d93ff9aca2da7a8",
+      "timestamp": "2026-11-30T22:25:25Z"
+    },
+    {
       "version": "1.6.0.0",
       "changelog": "Adds a quick title-details preview on hover, with an info button for touch screens. Keeps the current scroll position when loading more picks.",
       "targetAbi": "12.1.0.0",
