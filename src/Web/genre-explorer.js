@@ -468,8 +468,8 @@
         render();
     };
 
-    const requestWithTimeout = (request, milliseconds = 30000) => new Promise((resolve, reject) => {
-        const timeout = window.setTimeout(() => reject(new Error('Gelato search took too long. Try again in a moment.')), milliseconds);
+    const requestWithTimeout = (request, milliseconds = 15000) => new Promise((resolve, reject) => {
+        const timeout = window.setTimeout(() => reject(new Error('Gelato did not respond in time. Try again in a moment.')), milliseconds);
         Promise.resolve(request).then(resolve, reject).finally(() => window.clearTimeout(timeout));
     });
 
@@ -489,7 +489,30 @@
         }) || null;
     };
 
-    const importThroughGelato = async (result) => {
+    const firstGelatoMatch = (searches) => new Promise((resolve, reject) => {
+        let pending = searches.length;
+        const failures = [];
+        searches.forEach(search => Promise.resolve(search).then(match => {
+            if (match) {
+                resolve(match);
+                return;
+            }
+            pending -= 1;
+            if (!pending) {
+                if (failures.length === searches.length) reject(failures.at(-1));
+                else resolve(null);
+            }
+        }, error => {
+            failures.push(error);
+            pending -= 1;
+            if (!pending) {
+                if (failures.length === searches.length) reject(failures.at(-1));
+                else resolve(null);
+            }
+        }));
+    });
+
+    const importThroughGelato = async (result, onMatchFound) => {
         const api = getApi();
         const userId = getUserId();
         if (!api || !userId || typeof api.getItems !== 'function' || typeof api.getItem !== 'function') {
@@ -498,25 +521,51 @@
 
         const isAnimeMovie = result.provider === 'AniList' && String(result.format).toUpperCase() === 'MOVIE';
         const itemType = isAnimeMovie || result.provider === 'TMDB' ? 'Movie' : 'Series';
-        const queries = [...new Set((result.matchTitles || [result.title]).filter(title => title && normalizeTitle(title)).slice(0, 2))];
-        let match = null;
-        for (const query of queries) {
+        const queries = [];
+        const seenQueries = new Set();
+        for (const title of result.matchTitles || [result.title]) {
+            const normalized = normalizeTitle(title);
+            if (title && normalized && !seenQueries.has(normalized)) {
+                seenQueries.add(normalized);
+                queries.push(title);
+            }
+            if (queries.length === 2) break;
+        }
+        const searchGelato = async (query) => {
             const response = await requestWithTimeout(api.getItems(userId, {
                 SearchTerm: query,
                 IncludeItemTypes: itemType,
                 Recursive: true,
                 Fields: 'ProviderIds,OriginalTitle',
                 EnableTotalRecordCount: false,
-                Limit: 30
+                Limit: 10
             }));
-            match = exactGelatoMatch(response?.Items, result, itemType);
-            if (match) break;
+            return exactGelatoMatch(response?.Items, result, itemType);
+        };
+
+        let match = null;
+        if (queries.length) {
+            let primaryMatch = null;
+            const primarySearch = searchGelato(queries[0]).then(value => {
+                primaryMatch = value;
+                return value;
+            });
+            const searches = [primarySearch];
+            if (queries.length > 1) {
+                searches.push((async () => {
+                    const fallbackDelay = new Promise(resolve => window.setTimeout(resolve, 650));
+                    await Promise.race([fallbackDelay, primarySearch.then(() => undefined, () => undefined)]);
+                    return primaryMatch || searchGelato(queries[1]);
+                })());
+            }
+            match = await firstGelatoMatch(searches);
         }
         if (!match?.Id) {
             throw new Error(`Gelato did not return an exact ${itemType === 'Series' ? 'series' : 'movie'} match. Check that “Search AIOStreams from Jellyfin” is on and Gelato has a ${itemType.toLowerCase()} library configured.`);
         }
 
         // Gelato materializes its synthetic search result when the Jellyfin item-detail endpoint is opened.
+        onMatchFound?.();
         const item = await requestWithTimeout(api.getItem(userId, match.Id));
         return item?.Id ? item : match;
     };
@@ -535,7 +584,7 @@
         showNotice('Saved to Want to Watch. Searching Gelato…', 'success', 0);
         render();
         try {
-            const item = await importThroughGelato(result);
+            const item = await importThroughGelato(result, () => showNotice('Gelato found it. Adding it to Jellyfin…', 'success', 0));
             const watchlist = readWatchlist().map(entry =>
                 entry.provider === result.provider && String(entry.id) === String(result.id)
                     ? { ...entry, gelatoImported: true, jellyfinItemId: item.Id }
@@ -660,7 +709,7 @@
         shell.innerHTML = `<div class="je-backdrop" data-action="backdrop"></div>
             <section class="je-panel" role="dialog" aria-modal="true" aria-labelledby="je-title">
                 <header class="je-header">
-                    <a class="je-brand" href="#" data-action="home" aria-label="Genre Explorer home"><span class="je-brand-mark">✦</span><span>GENRE EXPLORER</span><span class="je-version">1.3.0</span></a>
+                    <a class="je-brand" href="#" data-action="home" aria-label="Genre Explorer home"><span class="je-brand-mark">✦</span><span>GENRE EXPLORER</span><span class="je-version">1.4.0</span></a>
                             <div class="je-header-right"><span class="je-header-note">Your next favorite is out there</span><button class="je-close" type="button" data-action="close" aria-label="Close Genre Explorer">×</button></div>
                 </header>
                 <main class="je-main">
@@ -738,6 +787,7 @@
     };
 
     const openExplorer = async () => {
+        if (PLUGIN.autoCloseOnPlayback !== false && isPlaybackSurfaceOpen()) return;
         if (!shell) createUi();
         if (!shell) return;
         state.open = true;
@@ -922,19 +972,40 @@
         }
     };
 
+    const isPlaybackSurfaceOpen = () => {
+        const path = window.location.hash.replace(/^#!?/, '').split('?')[0].toLowerCase();
+        return path === '/video' || path.startsWith('/video/');
+    };
+
+    const syncPlaybackVisibility = () => {
+        const playerOpen = isPlaybackSurfaceOpen();
+        const mediaPlaying = [...document.querySelectorAll('video, audio')]
+            .some(media => !media.paused && !media.ended);
+        const shouldHide = PLUGIN.autoCloseOnPlayback !== false && (playerOpen || mediaPlaying);
+        const launcher = document.getElementById('jf-genre-explorer-fab');
+        if (launcher) launcher.hidden = shouldHide;
+        if (shouldHide && state.open) closeExplorer();
+    };
+
     const boot = () => {
         createUi();
-        const closeOnMediaPlayback = (event) => {
+        const updatePlaybackUi = (event) => {
             const target = event.target;
             const isMediaElement = typeof HTMLMediaElement !== 'undefined' && target instanceof HTMLMediaElement;
-            if (PLUGIN.autoCloseOnPlayback !== false && state.open && isMediaElement) closeExplorer();
+            if (isMediaElement && (event.type === 'play' || event.type === 'playing')
+                && PLUGIN.autoCloseOnPlayback !== false && state.open) closeExplorer();
+            syncPlaybackVisibility();
         };
-        document.addEventListener('play', closeOnMediaPlayback, true);
-        document.addEventListener('playing', closeOnMediaPlayback, true);
+        document.addEventListener('play', updatePlaybackUi, true);
+        document.addEventListener('playing', updatePlaybackUi, true);
+        document.addEventListener('pause', updatePlaybackUi, true);
+        document.addEventListener('ended', updatePlaybackUi, true);
         window.addEventListener('hashchange', () => {
-            if (state.open) closeExplorer();
+            if (state.open && (!isPlaybackSurfaceOpen() || PLUGIN.autoCloseOnPlayback !== false)) closeExplorer();
+            syncPlaybackVisibility();
         });
         window.addEventListener('jf-genre-explorer-open', openExplorer);
+        syncPlaybackVisibility();
     };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
