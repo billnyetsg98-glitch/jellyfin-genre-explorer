@@ -8,6 +8,22 @@
     "owner": "billnyetsg98-glitch",
     "versions": [
       {
+        "version": "1.5.0.0",
+        "changelog": "Keeps the Genre Explorer screen at its current scroll position when loading more picks.",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.5.0.0_12.1.zip",
+        "checksum": "7c6479edf8477d392cbe116d85082e4e",
+        "timestamp": "2026-11-30T15:06:02Z"
+      },
+      {
+        "version": "1.5.0.0",
+        "changelog": "Keeps the Genre Explorer screen at its current scroll position when loading more picks.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.5.0.0_12.4.zip",
+        "checksum": "3422b91ff3b4fae1522d8823c8bef602",
+        "timestamp": "2026-11-30T15:06:02Z"
+      },
+      {
         "version": "1.4.0.0",
         "changelog": "Speeds up Gelato imports with a smaller search result page and a faster alternate-title fallback. Hides the Genre Explorer button while the Jellyfin player is open.",
         "targetAbi": "12.1.0.0",
@@ -42,3 +58,4 @@
     ]
   }
 ]
+
