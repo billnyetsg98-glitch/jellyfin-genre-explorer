@@ -53,7 +53,8 @@
         movieGenres: [],
         libraryLoaded: false,
         libraryItems: [],
-        lastRequest: 0
+        lastRequest: 0,
+        previewOpen: new Set()
     };
 
     let shell;
@@ -283,7 +284,13 @@
         rating: media.averageScore ? media.averageScore / 10 : null,
         url: media.siteUrl || `https://anilist.co/anime/${media.id}`,
         format: media.format || '',
-        status: media.status || ''
+        status: media.status || '',
+        genres: media.genres || [],
+        storyTags: (media.tags || [])
+            .filter(tag => tag.rank >= 40 && !tag.isGeneralSpoiler && !tag.isMediaSpoiler)
+            .sort((a, b) => b.rank - a.rank)
+            .slice(0, 4)
+            .map(tag => tag.name)
     });
 
     const requestAnimePage = async (page, facet) => {
@@ -299,7 +306,8 @@
                 media(type: ANIME, isAdult: false, tag_in: $tagIn, genre_in: $genreIn, sort: $sort) {
                     id title { english romaji native } description(asHtml: false)
                     coverImage { extraLarge large } seasonYear startDate { year }
-                    averageScore siteUrl format status
+                    averageScore siteUrl format status genres
+                    tags { name rank isGeneralSpoiler isMediaSpoiler }
                 }
             }
         }`;
@@ -339,7 +347,8 @@
                 summary: movie.overview || '',
                 rating: Number.isFinite(movie.vote_average) ? movie.vote_average : null,
                 url: `https://www.themoviedb.org/movie/${movie.id}`,
-                format: 'Movie'
+                format: 'Movie',
+                genres: (movie.genre_ids || []).map(id => state.movieGenres.find(genre => Number(genre.id) === Number(id))?.name).filter(Boolean)
             })),
             hasMore: Number(response.page || page) < Number(response.total_pages || 0)
         };
@@ -456,7 +465,8 @@
         if (!exists) watchlist = [...watchlist, {
             provider: result.provider, id: result.id, title: result.title, year: result.year,
             poster: result.poster, summary: result.summary, rating: result.rating, url: result.url,
-            format: result.format, matchTitles: result.matchTitles || [result.title]
+            format: result.format, genres: result.genres || [], storyTags: result.storyTags || [],
+            matchTitles: result.matchTitles || [result.title]
         }];
         localStorage.setItem(libraryKey(), JSON.stringify(watchlist));
         render();
@@ -626,6 +636,7 @@
     };
 
     const renderCard = (result) => {
+        const key = resultKey(result);
         const owned = !!result.ownedItem;
         const poster = result.poster
             ? `<img src="${escapeHtml(result.poster)}" alt="" loading="lazy" />`
@@ -634,6 +645,12 @@
             ? `<span class="je-rating">★ ${Number(result.rating).toFixed(1)}</span>` : '';
         const year = result.year ? `<span>${escapeHtml(result.year)}</span>` : '';
         const summary = result.summary ? escapeHtml(result.summary.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()) : 'No description available.';
+        const isPreviewOpen = state.previewOpen.has(key);
+        const previewMeta = [result.year, result.format || (state.mode === 'anime' ? 'Anime' : 'Movie'), result.status ? result.status.toLowerCase().replace(/_/g, ' ') : '']
+            .filter(Boolean).map(escapeHtml).join(' · ');
+        const previewTags = [...(result.genres || []), ...(result.storyTags || [])].filter(Boolean).slice(0, 5);
+        const previewTagMarkup = previewTags.length
+            ? `<div class="je-preview-tags">${previewTags.map(tag => `<span>${escapeHtml(tag)}</span>`).join('')}</div>` : '';
         const savedEntry = getWatchlistEntry(result);
         const importing = state.importing.has(resultKey(result));
         const gelatoAction = state.view === 'watchlist'
@@ -644,8 +661,17 @@
         const detailAction = owned
             ? `<button class="je-card-action" type="button" data-action="open-library" data-item-id="${escapeHtml(result.ownedItem.Id)}">Open in Jellyfin</button>`
             : `<a class="je-card-action" href="${escapeHtml(result.url)}" target="_blank" rel="noopener noreferrer">More details <span aria-hidden="true">↗</span></a>`;
-        return `<article class="je-card">
-            <div class="je-card-poster">${poster}${rating}${owned ? '<span class="je-owned-badge">In your library</span>' : ''}</div>
+        return `<article class="je-card${isPreviewOpen ? ' is-preview-open' : ''}">
+            <div class="je-card-poster">${poster}${rating}${owned ? '<span class="je-owned-badge">In your library</span>' : ''}
+                <button class="je-preview-toggle" type="button" data-action="toggle-preview" data-provider="${escapeHtml(result.provider)}" data-id="${escapeHtml(result.id)}" aria-label="${isPreviewOpen ? 'Hide' : 'Show'} details for ${escapeHtml(result.title)}" aria-expanded="${isPreviewOpen ? 'true' : 'false'}" title="Show more details">ⓘ</button>
+                <div class="je-card-preview" role="note">
+                    <span class="je-preview-source">${escapeHtml(result.provider || '')}${result.rating !== null && result.rating !== undefined ? ` · ★ ${Number(result.rating).toFixed(1)}` : ''}</span>
+                    <h4>${escapeHtml(result.title)}</h4>
+                    <span class="je-preview-meta">${previewMeta}</span>
+                    <p>${summary}</p>
+                    ${previewTagMarkup}
+                </div>
+            </div>
             <div class="je-card-copy">
                 <div class="je-card-meta">${year}<span>${escapeHtml(result.format || (state.mode === 'anime' ? 'Anime' : 'Movie'))}</span></div>
                 <h3>${escapeHtml(result.title)}</h3>
@@ -826,6 +852,7 @@
         }
         state.lastRequest++;
         state.loadingResults = false;
+        state.previewOpen.clear();
         state.facet = facet;
         state.view = 'browse';
         state.page = 1;
@@ -840,6 +867,7 @@
         if (state.mode === mode) return;
         state.lastRequest++;
         state.loadingResults = false;
+        state.previewOpen.clear();
         state.mode = mode;
         state.view = 'browse';
         state.facet = null;
@@ -882,6 +910,16 @@
         if (action === 'load-more') {
             state.page++;
             return loadResults(true);
+        }
+        if (action === 'toggle-preview') {
+            const key = `${target.dataset.provider}:${target.dataset.id}`;
+            state.previewOpen.clear();
+            if (!target.closest('.je-card')?.classList.contains('is-preview-open')) state.previewOpen.add(key);
+            render();
+            [...shell.querySelectorAll('[data-action="toggle-preview"]')]
+                .find(button => button.dataset.provider === target.dataset.provider && button.dataset.id === target.dataset.id)
+                ?.focus({ preventScroll: true });
+            return;
         }
         if (action === 'retry') {
             if (state.facet) return loadResults(false);
