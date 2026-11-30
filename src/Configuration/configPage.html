@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Genre Explorer settings</title>
+</head>
+<body>
+    <div id="GenreExplorerConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="GenreExplorerConfigForm">
+                    <h2>Genre Explorer</h2>
+                    <p>Browse external anime and movie catalogs by genre. The browser compares catalog titles with your Jellyfin library so you can hide items you already have.</p>
+                    <h3>Appearance</h3>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="Theme">Accent color</label>
+                        <select id="Theme" name="Theme" is="emby-select">
+                            <option value="blue">Blue</option>
+                            <option value="violet">Violet</option>
+                            <option value="teal">Teal</option>
+                            <option value="rose">Rose</option>
+                            <option value="custom">Custom color</option>
+                        </select>
+                        <div class="fieldDescription">Changes the button, highlights, and selection color for everyone using this server.</div>
+                    </div>
+                    <div id="CustomAccentColorContainer" class="inputContainer">
+                        <label class="inputLabel" for="CustomAccentColor">Custom accent</label>
+                        <input id="CustomAccentColor" name="CustomAccentColor" type="color" value="#2384ff" is="emby-input" />
+                        <div class="fieldDescription">Used when Accent color is set to Custom color.</div>
+                    </div>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="CardDensity">Result card size</label>
+                        <select id="CardDensity" name="CardDensity" is="emby-select">
+                            <option value="comfortable">Comfortable</option>
+                            <option value="compact">Compact</option>
+                        </select>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="TmdbApiKey">TMDB API key</label>
+                        <input id="TmdbApiKey" name="TmdbApiKey" type="password" is="emby-input" autocomplete="off" />
+                        <div class="fieldDescription">Used for movie genres and discovery. The key is sent to TMDB from each viewer's browser when they open the movie catalog.</div>
+                    </div>
+                    <h3>Discovery</h3>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="HideOwnedByDefault" name="HideOwnedByDefault" type="checkbox" is="emby-checkbox" />
+                            <span>Hide results already in my Jellyfin library by default</span>
+                        </label>
+                    </div>
+                    <h3>Playback</h3>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="AutoCloseOnPlayback" name="AutoCloseOnPlayback" type="checkbox" is="emby-checkbox" />
+                            <span>Close Genre Explorer when playback starts</span>
+                        </label>
+                        <div class="fieldDescription">Prevents the discovery screen from covering the player.</div>
+                    </div>
+                    <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
+                    <p class="fieldDescription">These appearance settings apply server-wide. Save, then refresh Jellyfin Web to apply them.</p>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            const GenreExplorerConfig = { pluginUniqueId: 'bd40218d-919d-4a90-94f3-b8d4f8df7dd3' };
+            document.querySelector('#GenreExplorerConfigPage').addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(GenreExplorerConfig.pluginUniqueId).then(function (config) {
+                    document.querySelector('#Theme').value = ['blue', 'violet', 'teal', 'rose', 'custom'].includes(config.Theme) ? config.Theme : 'blue';
+                    document.querySelector('#CustomAccentColor').value = /^#[0-9a-f]{6}$/i.test(config.CustomAccentColor || '') ? config.CustomAccentColor : '#2384ff';
+                    document.querySelector('#CardDensity').value = config.CardDensity === 'compact' ? 'compact' : 'comfortable';
+                    document.querySelector('#TmdbApiKey').value = config.TmdbApiKey || '';
+                    document.querySelector('#HideOwnedByDefault').checked = config.HideOwnedByDefault !== false;
+                    document.querySelector('#AutoCloseOnPlayback').checked = config.AutoCloseOnPlayback !== false;
+                    document.querySelector('#CustomAccentColorContainer').hidden = document.querySelector('#Theme').value !== 'custom';
+                    Dashboard.hideLoadingMsg();
+                }).catch(function () { Dashboard.hideLoadingMsg(); });
+            });
+            document.querySelector('#Theme').addEventListener('change', function (event) {
+                document.querySelector('#CustomAccentColorContainer').hidden = event.target.value !== 'custom';
+            });
+            document.querySelector('#GenreExplorerConfigForm').addEventListener('submit', function (event) {
+                event.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(GenreExplorerConfig.pluginUniqueId).then(function (config) {
+                    config.TmdbApiKey = document.querySelector('#TmdbApiKey').value.trim();
+                    config.Theme = document.querySelector('#Theme').value;
+                    config.CustomAccentColor = document.querySelector('#CustomAccentColor').value;
+                    config.CardDensity = document.querySelector('#CardDensity').value;
+                    config.HideOwnedByDefault = document.querySelector('#HideOwnedByDefault').checked;
+                    config.AutoCloseOnPlayback = document.querySelector('#AutoCloseOnPlayback').checked;
+                    return ApiClient.updatePluginConfiguration(GenreExplorerConfig.pluginUniqueId, config);
+                }).then(function (result) {
+                    Dashboard.processPluginConfigurationUpdateResult(result);
+                }).catch(function () { Dashboard.hideLoadingMsg(); });
+                return false;
+            });
+        </script>
+    </div>
+</body>
+</html>
+
