@@ -30,6 +30,10 @@
     transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
 }
 
+.jf-genre-explorer-fab[hidden] {
+    display: none !important;
+}
+
 .jf-genre-explorer-fab > span:first-child {
     color: var(--je-accent-light);
     font-size: 19px;
