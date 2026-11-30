@@ -4,7 +4,7 @@
 
 This repository distributes the Jellyfin Genre Explorer plugin for Jellyfin Server 12.1 and 12.4.
 
-The 1.4.0 release speeds up Gelato imports with a smaller result page and a faster alternate-title fallback. Its playback setting now hides the floating Genre Explorer button while the Jellyfin player is open. The 1.5.0 release preserves your scroll position when loading more picks. Version 1.6.0 adds a details preview when you hover over a title card, with an info button for touch screens.
+The 1.4.0 release speeds up Gelato imports with a smaller result page and a faster alternate-title fallback. Its playback setting now hides the floating Genre Explorer button while the Jellyfin player is open. The 1.5.0 release preserves your scroll position when loading more picks. Version 1.6.0 adds a details preview when you hover over a title card, with an info button for touch screens. Version 1.7.0 refreshes the Genre Explorer screen and adds unified search with multi-select genres and story tags.
 
 ## Add it to Jellyfin
 
