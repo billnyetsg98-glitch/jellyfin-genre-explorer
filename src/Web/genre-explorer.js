@@ -699,6 +699,7 @@
             applyCustomAccent(launcher);
         }
         if (!state.open) return;
+        const previousScrollTop = shell.querySelector('.je-panel')?.scrollTop ?? 0;
         shell.dataset.theme = state.theme;
         shell.dataset.density = state.density;
         applyCustomAccent(shell);
@@ -709,7 +710,7 @@
         shell.innerHTML = `<div class="je-backdrop" data-action="backdrop"></div>
             <section class="je-panel" role="dialog" aria-modal="true" aria-labelledby="je-title">
                 <header class="je-header">
-                    <a class="je-brand" href="#" data-action="home" aria-label="Genre Explorer home"><span class="je-brand-mark">✦</span><span>GENRE EXPLORER</span><span class="je-version">1.4.0</span></a>
+                    <a class="je-brand" href="#" data-action="home" aria-label="Genre Explorer home"><span class="je-brand-mark">✦</span><span>GENRE EXPLORER</span><span class="je-version">1.5.0</span></a>
                             <div class="je-header-right"><span class="je-header-note">Your next favorite is out there</span><button class="je-close" type="button" data-action="close" aria-label="Close Genre Explorer">×</button></div>
                 </header>
                 <main class="je-main">
@@ -747,6 +748,8 @@
                     </footer>
                 </main>
             </section>`;
+        const panel = shell.querySelector('.je-panel');
+        if (panel) panel.scrollTop = previousScrollTop;
     };
 
     const createUi = () => {
@@ -790,6 +793,7 @@
         if (PLUGIN.autoCloseOnPlayback !== false && isPlaybackSurfaceOpen()) return;
         if (!shell) createUi();
         if (!shell) return;
+        shell.querySelector('.je-panel')?.scrollTo(0, 0);
         state.open = true;
         state.error = '';
         document.body.classList.add('jf-genre-explorer-open');
