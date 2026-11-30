@@ -1,4 +1,4 @@
-# Genre Explorer plugin repository
+# Genre Explorer
 
 ![Genre Explorer wordmark](assets/genre-explorer-wordmark.png)
 
