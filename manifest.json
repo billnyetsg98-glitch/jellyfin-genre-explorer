@@ -8,6 +8,22 @@
     "owner": "billnyetsg98-glitch",
     "versions": [
       {
+        "version": "1.4.0.0",
+        "changelog": "Speeds up Gelato imports with a smaller search result page and a faster alternate-title fallback. Hides the Genre Explorer button while the Jellyfin player is open.",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.4.0.0_12.1.zip",
+        "checksum": "ca5d925848fefa6af4078f9fdbe80ec9",
+        "timestamp": "2026-11-30T14:52:21Z"
+      },
+      {
+        "version": "1.4.0.0",
+        "changelog": "Speeds up Gelato imports with a smaller search result page and a faster alternate-title fallback. Hides the Genre Explorer button while the Jellyfin player is open.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.4.0.0_12.4.zip",
+        "checksum": "71b89192754d4bfa489480c172726f77",
+        "timestamp": "2026-11-30T14:52:21Z"
+      },
+      {
         "version": "1.3.0.0",
         "changelog": "Adds Jellyfin plugin settings for accent colors, custom color, card size, library filtering, and playback behavior.",
         "targetAbi": "12.1.0.0",
