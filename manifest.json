@@ -1,93 +1,108 @@
 [
-{
-  "category": "General",
-  "guid": "bd40218d-919d-4a90-94f3-b8d4f8df7dd3",
-  "name": "Genre Explorer",
-  "description": "Anime and movie genre discovery for Jellyfin Web.",
-  "overview": "Explore anime and movie catalogs by genre, filter titles in your library, and import finds with Gelato.",
-  "owner": "billnyetsg98-glitch",
-  "versions": [
-    {
-      "version": "1.7.0.0",
-      "changelog": "Refreshes the Genre Explorer screen and adds one search field for selecting multiple genres and story tags.",
-      "targetAbi": "12.1.0.0",
-      "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.7.0.0_12.1.zip",
-      "checksum": "567d0bc79149694ce04e2b5a8f4e71e4",
-      "timestamp": "2026-11-30T22:25:25Z"
-    },
-    {
-      "version": "1.7.0.0",
-      "changelog": "Refreshes the Genre Explorer screen and adds one search field for selecting multiple genres and story tags.",
-      "targetAbi": "12.4.0.0",
-      "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.7.0.0_12.4.zip",
-      "checksum": "52d4de88ee6b355c4d93ff9aca2da7a8",
-      "timestamp": "2026-11-30T22:25:25Z"
-    },
-    {
-      "version": "1.6.0.0",
-      "changelog": "Adds a quick title-details preview on hover, with an info button for touch screens. Keeps the current scroll position when loading more picks.",
-      "targetAbi": "12.1.0.0",
-      "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.6.0.0_12.1.zip",
-      "checksum": "fbdb60af699c4edcd64cd973015ff2fe",
-      "timestamp": "2026-11-30T15:15:56Z"
-    },
-    {
-      "version": "1.6.0.0",
-      "changelog": "Adds a quick title-details preview on hover, with an info button for touch screens. Keeps the current scroll position when loading more picks.",
-      "targetAbi": "12.4.0.0",
-      "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.6.0.0_12.4.zip",
-      "checksum": "8f9883d91c59ed33a2bd38523c0c1281",
-      "timestamp": "2026-11-30T15:15:56Z"
-    },
-    {
-      "version": "1.5.0.0",
-      "changelog": "Keeps the Genre Explorer screen at its current scroll position when loading more picks.",
-      "targetAbi": "12.1.0.0",
-      "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.5.0.0_12.1.zip",
-      "checksum": "7c6479edf8477d392cbe116d85082e4e",
-      "timestamp": "2026-11-30T15:06:02Z"
-    },
-    {
-      "version": "1.5.0.0",
-      "changelog": "Keeps the Genre Explorer screen at its current scroll position when loading more picks.",
-      "targetAbi": "12.4.0.0",
-      "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.5.0.0_12.4.zip",
-      "checksum": "3422b91ff3b4fae1522d8823c8bef602",
-      "timestamp": "2026-11-30T15:06:02Z"
-    },
-    {
-      "version": "1.4.0.0",
-      "changelog": "Speeds up Gelato imports with a smaller search result page and a faster alternate-title fallback. Hides the Genre Explorer button while the Jellyfin player is open.",
-      "targetAbi": "12.1.0.0",
-      "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.4.0.0_12.1.zip",
-      "checksum": "ca5d925848fefa6af4078f9fdbe80ec9",
-      "timestamp": "2026-11-30T14:52:21Z"
-    },
-    {
-      "version": "1.4.0.0",
-      "changelog": "Speeds up Gelato imports with a smaller search result page and a faster alternate-title fallback. Hides the Genre Explorer button while the Jellyfin player is open.",
-      "targetAbi": "12.4.0.0",
-      "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.4.0.0_12.4.zip",
-      "checksum": "71b89192754d4bfa489480c172726f77",
-      "timestamp": "2026-11-30T14:52:21Z"
-    },
-    {
-      "version": "1.3.0.0",
-      "changelog": "Adds Jellyfin plugin settings for accent colors, custom color, card size, library filtering, and playback behavior.",
-      "targetAbi": "12.1.0.0",
-      "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.3.0.0_12.1.zip",
-      "checksum": "162c1c383db38160b02166a03fa70ba6",
-      "timestamp": "2026-11-30T14:08:30Z"
-    },
-    {
-      "version": "1.3.0.0",
-      "changelog": "Adds Jellyfin plugin settings for accent colors, custom color, card size, library filtering, and playback behavior.",
-      "targetAbi": "12.4.0.0",
-      "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.3.0.0_12.4.zip",
-      "checksum": "890ccd2aa4abda174dc7ed65d6cd4b81",
-      "timestamp": "2026-11-30T14:08:30Z"
-    }
-  ]
-}
+  {
+    "category": "General",
+    "guid": "bd40218d-919d-4a90-94f3-b8d4f8df7dd3",
+    "name": "Genre Explorer",
+    "description": "Anime and movie genre discovery for Jellyfin Web.",
+    "overview": "Explore anime and movie catalogs by genre, filter titles in your library, and import finds with Gelato.",
+    "owner": "billnyetsg98-glitch",
+    "versions": [
+      {
+        "version": "1.7.1.0",
+        "changelog": "Gives Gelato more time to add a matched title and confirms Jellyfin received the item before marking the import complete.",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.7.1.0_12.1.zip",
+        "checksum": "d251ed2989dab9cc9cf98f18447d29c7",
+        "timestamp": "2026-12-03T15:43:21Z"
+      },
+      {
+        "version": "1.7.1.0",
+        "changelog": "Gives Gelato more time to add a matched title and confirms Jellyfin received the item before marking the import complete.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.7.1.0_12.4.zip",
+        "checksum": "d9247b8bc8b844f1868b0ad42292769c",
+        "timestamp": "2026-12-03T15:43:21Z"
+      },
+      {
+        "version": "1.7.0.0",
+        "changelog": "Refreshes the Genre Explorer screen and adds one search field for selecting multiple genres and story tags.",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.7.0.0_12.1.zip",
+        "checksum": "567d0bc79149694ce04e2b5a8f4e71e4",
+        "timestamp": "2026-11-30T22:25:25Z"
+      },
+      {
+        "version": "1.7.0.0",
+        "changelog": "Refreshes the Genre Explorer screen and adds one search field for selecting multiple genres and story tags.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.7.0.0_12.4.zip",
+        "checksum": "52d4de88ee6b355c4d93ff9aca2da7a8",
+        "timestamp": "2026-11-30T22:25:25Z"
+      },
+      {
+        "version": "1.6.0.0",
+        "changelog": "Adds a quick title-details preview on hover, with an info button for touch screens. Keeps the current scroll position when loading more picks.",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.6.0.0_12.1.zip",
+        "checksum": "fbdb60af699c4edcd64cd973015ff2fe",
+        "timestamp": "2026-11-30T15:15:56Z"
+      },
+      {
+        "version": "1.6.0.0",
+        "changelog": "Adds a quick title-details preview on hover, with an info button for touch screens. Keeps the current scroll position when loading more picks.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.6.0.0_12.4.zip",
+        "checksum": "8f9883d91c59ed33a2bd38523c0c1281",
+        "timestamp": "2026-11-30T15:15:56Z"
+      },
+      {
+        "version": "1.5.0.0",
+        "changelog": "Keeps the Genre Explorer screen at its current scroll position when loading more picks.",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.5.0.0_12.1.zip",
+        "checksum": "7c6479edf8477d392cbe116d85082e4e",
+        "timestamp": "2026-11-30T15:06:02Z"
+      },
+      {
+        "version": "1.5.0.0",
+        "changelog": "Keeps the Genre Explorer screen at its current scroll position when loading more picks.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.5.0.0_12.4.zip",
+        "checksum": "3422b91ff3b4fae1522d8823c8bef602",
+        "timestamp": "2026-11-30T15:06:02Z"
+      },
+      {
+        "version": "1.4.0.0",
+        "changelog": "Speeds up Gelato imports with a smaller search result page and a faster alternate-title fallback. Hides the Genre Explorer button while the Jellyfin player is open.",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.4.0.0_12.1.zip",
+        "checksum": "ca5d925848fefa6af4078f9fdbe80ec9",
+        "timestamp": "2026-11-30T14:52:21Z"
+      },
+      {
+        "version": "1.4.0.0",
+        "changelog": "Speeds up Gelato imports with a smaller search result page and a faster alternate-title fallback. Hides the Genre Explorer button while the Jellyfin player is open.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.4.0.0_12.4.zip",
+        "checksum": "71b89192754d4bfa489480c172726f77",
+        "timestamp": "2026-11-30T14:52:21Z"
+      },
+      {
+        "version": "1.3.0.0",
+        "changelog": "Adds Jellyfin plugin settings for accent colors, custom color, card size, library filtering, and playback behavior.",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.3.0.0_12.1.zip",
+        "checksum": "162c1c383db38160b02166a03fa70ba6",
+        "timestamp": "2026-11-30T14:08:30Z"
+      },
+      {
+        "version": "1.3.0.0",
+        "changelog": "Adds Jellyfin plugin settings for accent colors, custom color, card size, library filtering, and playback behavior.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/billnyetsg98-glitch/jellyfin-genre-explorer/main/releases/GenreExplorer_1.3.0.0_12.4.zip",
+        "checksum": "890ccd2aa4abda174dc7ed65d6cd4b81",
+        "timestamp": "2026-11-30T14:08:30Z"
+      }
+    ]
+  }
 ]
-

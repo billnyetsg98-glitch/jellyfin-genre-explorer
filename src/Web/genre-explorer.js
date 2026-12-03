@@ -646,8 +646,13 @@
 
         // Gelato materializes its synthetic search result when the Jellyfin item-detail endpoint is opened.
         onMatchFound?.();
-        const item = await requestWithTimeout(api.getItem(userId, match.Id));
-        return item?.Id ? item : match;
+        // Gelato creates the library item while Jellyfin loads its details. This can take longer
+        // than the quick search calls above, especially while Gelato is starting a stream sync.
+        const item = await requestWithTimeout(api.getItem(userId, match.Id), 60000);
+        if (!item?.Id) {
+            throw new Error('Gelato found the title, but Jellyfin did not finish adding it. Check Gelato’s server log and try again.');
+        }
+        return item;
     };
 
     const addToWantToWatch = async (result) => {
